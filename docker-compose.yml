@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+
+  # Service MongoDB
+  mongodb:
+    image: mongo:7.0
+    container_name: pems-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: pems_bay
+    networks:
+      - pems-network
+
+  # Service Backend Node.js
+  backend:
+    build: ./backend
+    container_name: pems-backend
+    ports:
+      - "3000:3000"
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      PORT: 3000
+    depends_on:
+      - mongodb
+    networks:
+      - pems-network
+
+volumes:
+  mongo_data:
+
+networks:
+  pems-network:
+    driver: bridge

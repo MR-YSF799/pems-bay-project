@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PEMS-BAY — Carte des Capteurs de Trafic</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; }
+
+    header {
+      background: #1a1d2e;
+      border-bottom: 1px solid #2d3748;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: relative;
+      z-index: 1000;
+    }
+
+    header h1 { font-size: 1.2rem; color: #63b3ed; font-weight: 600; }
+
+    #status {
+      margin-left: auto;
+      font-size: 0.85rem;
+      color: #68d391;
+      background: rgba(104,211,145,0.1);
+      padding: 4px 12px;
+      border-radius: 20px;
+      border: 1px solid rgba(104,211,145,0.3);
+    }
+
+    #map { width: 100%; height: calc(100vh - 56px); }
+
+    .leaflet-popup-content-wrapper {
+      background: #1a1d2e;
+      border: 1px solid #2d3748;
+      color: #e2e8f0;
+      border-radius: 8px;
+    }
+    .leaflet-popup-tip { background: #1a1d2e; }
+
+    .popup-sensor { line-height: 1.9; font-size: 0.9rem; }
+    .popup-sensor strong { color: #63b3ed; font-size: 1rem; }
+    .popup-sensor code {
+      background: #2d3748;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.82em;
+    }
+    .badge {
+      display: inline-block;
+      background: #2b4a7a;
+      color: #90cdf4;
+      padding: 1px 8px;
+      border-radius: 10px;
+      font-size: 0.78em;
+      margin-left: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span style="font-size:1.4rem">🗺️</span>
+  <h1>PEMS-BAY — Capteurs de Trafic Los Angeles</h1>
+  <div id="status">Chargement...</div>
+</header>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+<script>
+  // Centré sur Los Angeles
+  const map = L.map('map').setView([33.95, -118.25], 11);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap © CARTO',
+    maxZoom: 19
+  }).addTo(map);
+
+  const sensorIcon = L.divIcon({
+    className: '',
+    html: `<div style="
+      width: 10px; height: 10px;
+      background: #63b3ed;
+      border: 2px solid #90cdf4;
+      border-radius: 50%;
+      box-shadow: 0 0 6px #63b3ed;
+    "></div>`,
+    iconSize: [10, 10],
+    iconAnchor: [5, 5]
+  });
+
+  const markers = L.markerClusterGroup({
+    maxClusterRadius: 40,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false
+  });
+
+  const API_URL = 'http://localhost:3000';
+
+  async function loadSensors() {
+    const statusEl = document.getElementById('status');
+    try {
+      statusEl.textContent = 'Chargement...';
+      const response = await fetch(`${API_URL}/sensors`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const geojson = await response.json();
+      const count   = geojson.features.length;
+
+      geojson.features.forEach(feature => {
+        const [lon, lat] = feature.geometry.coordinates;
+        const { sensor_id, fwy, dir, district } = feature.properties;
+
+        const marker = L.marker([lat, lon], { icon: sensorIcon });
+
+        marker.bindPopup(`
+          <div class="popup-sensor">
+            <strong>Capteur #${sensor_id}</strong>
+            <span class="badge">I-${fwy} ${dir}</span><br>
+            🏛️ District : <code>${district}</code><br>
+            📍 Lat : <code>${lat.toFixed(5)}</code><br>
+            📍 Lon : <code>${lon.toFixed(5)}</code>
+          </div>
+        `);
+
+        markers.addLayer(marker);
+      });
+
+      map.addLayer(markers);
+
+      if (count > 0) {
+        map.fitBounds(markers.getBounds(), { padding: [30, 30] });
+      }
+
+      statusEl.textContent = `${count} capteurs chargés`;
+    } catch (err) {
+      statusEl.textContent = '❌ Erreur de connexion API';
+      statusEl.style.color = '#fc8181';
+      console.error('Erreur API :', err);
+    }
+  }
+
+  loadSensors();
+</script>
+</body>
+</html>

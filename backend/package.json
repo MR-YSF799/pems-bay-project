@@ -1,0 +1,16 @@
+{
+  "name": "pems-bay-backend",
+  "version": "1.0.0",
+  "description": "Backend API for PEMS-BAY traffic sensor dataset",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "load": "node loadData.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "mongodb": "^6.3.0",
+    "csv-parser": "^3.0.0",
+    "cors": "^2.8.5"
+  }
+}
